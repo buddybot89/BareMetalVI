@@ -1,6 +1,7 @@
 //! Repository maintenance. Run with `cargo xtask <command>`.
 
 mod policy;
+mod terms;
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -23,6 +24,10 @@ enum Cmd {
         /// Check only what is staged for commit (used by the pre-commit hook).
         #[arg(long)]
         staged: bool,
+        /// Print the list entry for a new banned term and exit (see
+        /// docs/asset-policy.md). The term stays on your machine.
+        #[arg(long, value_name = "TERM")]
+        hash_term: Option<String>,
     },
     /// Point git at .githooks/ so every commit runs the policy check.
     InstallHooks,
@@ -31,7 +36,14 @@ enum Cmd {
 fn main() -> Result<()> {
     let root = workspace_root();
     match Cli::parse().command {
-        Cmd::Policy { staged } => policy::run(&root, staged),
+        Cmd::Policy {
+            hash_term: Some(term),
+            ..
+        } => {
+            println!("    \"{}\",", terms::hash_term(&term));
+            Ok(())
+        }
+        Cmd::Policy { staged, .. } => policy::run(&root, staged),
         Cmd::InstallHooks => {
             let status = Command::new("git")
                 .args(["config", "core.hooksPath", ".githooks"])
